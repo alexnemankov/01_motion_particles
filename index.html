@@ -77,66 +77,75 @@
         scene.add(directionalLight);
 
         // Particle configuration
-        const PARTICLE_COUNT = 1000;
         const MAX_RADIUS = 40;
         const WAVE_DURATION = 3.5; // seconds per wave cycle
+        const NUM_RINGS = 8; // Number of concentric rings
+        const PARTICLES_PER_RING = 120; // Particles per ring
 
-        // Color palette for radial gradient
+        // Aurora-inspired color palette (cyan, teal, mint, magenta)
         const colorPalette = {
             center: [
-                new THREE.Color(0xFFD700),
-                new THREE.Color(0xFFC107)
+                new THREE.Color(0xFFFFFF),  // White core
+                new THREE.Color(0xE0FFFF)   // Light cyan
             ],
-            midInner: [
-                new THREE.Color(0xFF9800),
-                new THREE.Color(0xFF7043)
+            ring1: [
+                new THREE.Color(0x00FFFF),  // Cyan
+                new THREE.Color(0x40E0D0)   // Turquoise
             ],
-            mid: [
-                new THREE.Color(0xFF5252),
-                new THREE.Color(0xE91E63),
-                new THREE.Color(0xAB47BC)
+            ring2: [
+                new THREE.Color(0x00CED1),  // Dark turquoise
+                new THREE.Color(0x20B2AA)   // Light sea green
+            ],
+            ring3: [
+                new THREE.Color(0x3CB371),  // Medium sea green
+                new THREE.Color(0x98FB98)   // Pale green / mint
+            ],
+            ring4: [
+                new THREE.Color(0x00FA9A),  // Medium spring green
+                new THREE.Color(0x7FFFD4)   // Aquamarine
+            ],
+            ring5: [
+                new THREE.Color(0xDA70D6),  // Orchid
+                new THREE.Color(0xBA55D3)   // Medium orchid
+            ],
+            ring6: [
+                new THREE.Color(0xFF00FF),  // Magenta
+                new THREE.Color(0xEE82EE)   // Violet
+            ],
+            ring7: [
+                new THREE.Color(0x9370DB),  // Medium purple
+                new THREE.Color(0x8A2BE2)   // Blue violet
             ],
             outer: [
-                new THREE.Color(0x7E57C2),
-                new THREE.Color(0x5C6BC0),
-                new THREE.Color(0x42A5F5)
-            ],
-            white: [
-                new THREE.Color(0xE0E0E0),
-                new THREE.Color(0xFFFFFF)
+                new THREE.Color(0x6A5ACD),  // Slate blue
+                new THREE.Color(0x483D8B)   // Dark slate blue
             ]
         };
 
-        // Get color based on distance from center (radial gradient)
-        function getRadialColor(distance, maxDist) {
-            const normalizedDist = distance / maxDist;
+        // Get color based on ring index
+        function getRingColor(ringIndex) {
+            const palettes = [
+                colorPalette.center,
+                colorPalette.ring1,
+                colorPalette.ring2,
+                colorPalette.ring3,
+                colorPalette.ring4,
+                colorPalette.ring5,
+                colorPalette.ring6,
+                colorPalette.ring7,
+                colorPalette.outer
+            ];
 
-            // 15% chance for white/gray particles scattered throughout
-            if (Math.random() < 0.15) {
-                const whites = colorPalette.white;
-                return whites[Math.floor(Math.random() * whites.length)].clone();
-            }
-
-            let colors;
-            if (normalizedDist < 0.2) {
-                colors = colorPalette.center;
-            } else if (normalizedDist < 0.4) {
-                colors = colorPalette.midInner;
-            } else if (normalizedDist < 0.7) {
-                colors = colorPalette.mid;
-            } else {
-                colors = colorPalette.outer;
-            }
-
-            return colors[Math.floor(Math.random() * colors.length)].clone();
+            const palette = palettes[Math.min(ringIndex, palettes.length - 1)];
+            return palette[Math.floor(Math.random() * palette.length)].clone();
         }
 
         // Create dash/line geometry using cylinders for proper thickness
         function createDashGeometry() {
-            const length = 0.3 + Math.random() * 0.2; // 2x bigger dashes
-            const thickness = 0.04; // 2x thicker radius
+            const length = 0.3 + Math.random() * 0.2;
+            const thickness = 0.04;
             const geometry = new THREE.CylinderGeometry(thickness, thickness, length, 6, 1);
-            geometry.rotateZ(Math.PI / 2); // Rotate to align along X axis
+            geometry.rotateZ(Math.PI / 2);
             return { geometry, length };
         }
 
@@ -145,56 +154,74 @@
         const dashGroup = new THREE.Group();
         scene.add(dashGroup);
 
-        // Create dash particles
-        for (let i = 0; i < PARTICLE_COUNT; i++) {
-            // Random spherical distribution
-            const phi = Math.random() * Math.PI * 2;
-            const theta = Math.acos(2 * Math.random() - 1);
-            const baseRadius = Math.random() * MAX_RADIUS;
+        // Create organized symmetrical rings of particles
+        for (let ring = 0; ring < NUM_RINGS; ring++) {
+            const ringRadius = (ring + 1) * (MAX_RADIUS / NUM_RINGS);
+            const particlesInThisRing = PARTICLES_PER_RING + ring * 10; // More particles in outer rings
 
-            const x = baseRadius * Math.sin(theta) * Math.cos(phi);
-            const y = baseRadius * Math.sin(theta) * Math.sin(phi);
-            const z = baseRadius * Math.cos(theta);
+            // Create multiple layers per ring for 3D depth
+            const layers = 3;
+            for (let layer = 0; layer < layers; layer++) {
+                const layerOffset = (layer - 1) * 2; // Vertical offset for each layer
 
-            const distance = Math.sqrt(x * x + y * y + z * z);
-            const color = getRadialColor(distance, MAX_RADIUS);
+                for (let i = 0; i < particlesInThisRing / layers; i++) {
+                    // Evenly distribute around the ring
+                    const phi = (i / (particlesInThisRing / layers)) * Math.PI * 2;
+                    // Add slight variation to theta for 3D spherical distribution
+                    const thetaBase = Math.PI / 2; // Start at equator
+                    const thetaVariation = (Math.random() - 0.5) * 0.8 + (layer - 1) * 0.3;
+                    const theta = thetaBase + thetaVariation;
 
-            const { geometry } = createDashGeometry();
-            const material = new THREE.MeshBasicMaterial({
-                color: color,
-                transparent: true,
-                opacity: 0.9
-            });
+                    // Small random offset for organic feel while maintaining symmetry
+                    const radiusVariation = ringRadius + (Math.random() - 0.5) * 2;
 
-            const dash = new THREE.Mesh(geometry, material);
-            dash.position.set(x, y, z);
+                    const x = radiusVariation * Math.sin(theta) * Math.cos(phi);
+                    const y = radiusVariation * Math.cos(theta) + layerOffset;
+                    const z = radiusVariation * Math.sin(theta) * Math.sin(phi);
 
-            // Random 3D rotation for dynamic orientation
-            dash.rotation.x = Math.random() * Math.PI * 2;
-            dash.rotation.y = Math.random() * Math.PI * 2;
-            dash.rotation.z = Math.random() * Math.PI * 2;
+                    const color = getRingColor(ring);
 
-            // Store particle data for animation
-            const particleData = {
-                mesh: dash,
-                baseRadius: baseRadius,
-                phi: phi,
-                theta: theta,
-                baseX: x,
-                baseY: y,
-                baseZ: z,
-                phase: Math.random() * Math.PI * 2,
-                verticalPhase: Math.random() * Math.PI * 2,
-                rotationSpeed: {
-                    x: (Math.random() - 0.5) * 0.02,
-                    y: (Math.random() - 0.5) * 0.02,
-                    z: (Math.random() - 0.5) * 0.02
-                },
-                baseColor: color.clone()
-            };
+                    const { geometry } = createDashGeometry();
+                    const material = new THREE.MeshBasicMaterial({
+                        color: color,
+                        transparent: true,
+                        opacity: 0.9
+                    });
 
-            particles.push(particleData);
-            dashGroup.add(dash);
+                    const dash = new THREE.Mesh(geometry, material);
+                    dash.position.set(x, y, z);
+
+                    // Align dashes tangentially to the ring with some variation
+                    dash.rotation.x = theta + (Math.random() - 0.5) * 0.5;
+                    dash.rotation.y = phi + Math.PI / 2 + (Math.random() - 0.5) * 0.3;
+                    dash.rotation.z = (Math.random() - 0.5) * 0.5;
+
+                    const baseRadius = Math.sqrt(x * x + y * y + z * z);
+
+                    // Store particle data for animation
+                    const particleData = {
+                        mesh: dash,
+                        baseRadius: baseRadius,
+                        ringIndex: ring,
+                        phi: phi,
+                        theta: theta,
+                        baseX: x,
+                        baseY: y,
+                        baseZ: z,
+                        phase: phi, // Use phi for synchronized wave effect
+                        verticalPhase: Math.random() * Math.PI * 2,
+                        rotationSpeed: {
+                            x: (Math.random() - 0.5) * 0.01,
+                            y: (Math.random() - 0.5) * 0.01,
+                            z: (Math.random() - 0.5) * 0.01
+                        },
+                        baseColor: color.clone()
+                    };
+
+                    particles.push(particleData);
+                    dashGroup.add(dash);
+                }
+            }
         }
 
         // Animation variables
@@ -202,12 +229,21 @@
         const clock = new THREE.Clock();
 
         // Easing function for smooth wave propagation
-        function easeOutCubic(t) {
-            return 1 - Math.pow(1 - t, 3);
+        function easeInOutQuad(t) {
+            return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
         }
 
         function easeInOutSine(t) {
             return -(Math.cos(Math.PI * t) - 1) / 2;
+        }
+
+        // Smoother gaussian-like wave influence
+        function smoothWaveInfluence(distance, waveCenter, waveWidth) {
+            const diff = Math.abs(distance - waveCenter);
+            if (diff > waveWidth) return 0;
+            // Smooth bell curve falloff
+            const normalized = diff / waveWidth;
+            return Math.cos(normalized * Math.PI * 0.5) * Math.cos(normalized * Math.PI * 0.5);
         }
 
         function animate() {
@@ -216,12 +252,23 @@
             const delta = clock.getDelta();
             time += delta;
 
-            // Wave cycle progress (0 to 1)
-            const waveProgress = (time % WAVE_DURATION) / WAVE_DURATION;
+            // Full cycle = out and back (ping-pong)
+            const fullCycle = WAVE_DURATION * 2; // Total time for out + back
+            const cycleProgress = (time % fullCycle) / fullCycle;
 
-            // Current wave radius expanding from center
-            const currentWaveRadius = easeOutCubic(waveProgress) * MAX_RADIUS * 1.2;
-            const waveWidth = 8; // Width of the active wave band
+            // Ping-pong: 0->1 for first half (outward), 1->0 for second half (inward)
+            let wavePosition;
+            if (cycleProgress < 0.5) {
+                // Going outward (0 to 1)
+                wavePosition = easeInOutQuad(cycleProgress * 2);
+            } else {
+                // Coming back inward (1 to 0)
+                wavePosition = easeInOutQuad(1 - (cycleProgress - 0.5) * 2);
+            }
+
+            // Current wave radius
+            const currentWaveRadius = wavePosition * MAX_RADIUS;
+            const waveWidth = 12; // Wider wave band for smoother effect
 
             particles.forEach((p, index) => {
                 const dash = p.mesh;
